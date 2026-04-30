@@ -64,32 +64,37 @@ public class DataInitializer implements CommandLineRunner {
     }
 
     private void initAdmin() {
-        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
-        wrapper.eq(User::getUsername, "admin");
-        User existAdmin = userMapper.selectOne(wrapper);
-
-        if (existAdmin != null) {
-            log.info("管理员账号已存在，跳过初始化");
-            return;
-        }
-
         LambdaQueryWrapper<Role> roleWrapper = new LambdaQueryWrapper<>();
         roleWrapper.eq(Role::getRoleCode, "ADMIN");
         Role adminRole = roleMapper.selectOne(roleWrapper);
 
         if (adminRole == null) {
-            log.warn("未找到管理员角色");
+            log.warn("未找到管理员角色，跳过管理员初始化");
             return;
         }
 
-        User admin = new User();
-        admin.setUsername("admin");
-        admin.setPassword(passwordEncoder.encode("123456"));
-        admin.setName("管理员");
-        admin.setRoleId(adminRole.getId());
-        admin.setStatus(1);
+        LambdaQueryWrapper<User> wrapper = new LambdaQueryWrapper<>();
+        wrapper.eq(User::getUsername, "admin");
+        User existAdmin = userMapper.selectOne(wrapper);
 
-        userMapper.insert(admin);
-        log.info("管理员账号初始化完成，用户名: admin, 密码: 123456");
+        String encodedPassword = passwordEncoder.encode("123456");
+
+        if (existAdmin == null) {
+            User admin = new User();
+            admin.setUsername("admin");
+            admin.setPassword(encodedPassword);
+            admin.setName("管理员");
+            admin.setRoleId(adminRole.getId());
+            admin.setStatus(1);
+
+            userMapper.insert(admin);
+            log.info("管理员账号初始化完成，用户名: admin, 密码: 123456");
+        } else {
+            existAdmin.setPassword(encodedPassword);
+            existAdmin.setRoleId(adminRole.getId());
+            existAdmin.setStatus(1);
+            userMapper.updateById(existAdmin);
+            log.info("管理员账号已更新，密码已重置为: 123456");
+        }
     }
 }
